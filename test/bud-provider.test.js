@@ -1,5 +1,8 @@
 /* Copyright © 2022-2023 Seneca Project Contributors, MIT License. */
 
+const { describe, test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+
 const Fs = require('node:fs')
 const Http = require('node:http')
 
@@ -34,7 +37,7 @@ if (!LIVE) {
 
 let mock = null
 
-beforeAll(async () => {
+before(async () => {
   if (!LIVE) {
     mock = await makeMockBudApi({
       clientid: process.env.BUD_CLIENTID,
@@ -43,7 +46,7 @@ beforeAll(async () => {
   }
 })
 
-afterAll(async () => {
+after(async () => {
   if (mock) {
     await mock.close()
   }
@@ -51,17 +54,18 @@ afterAll(async () => {
 
 describe('bud-provider', () => {
   test('happy', async () => {
-    expect(BudProvider).toBeDefined()
-    expect(BudProviderDoc).toBeDefined()
+    assert.notEqual(BudProvider, undefined)
+    assert.notEqual(BudProviderDoc, undefined)
 
     const seneca = await makeSeneca()
 
-    expect(
-      await seneca.post('sys:provider,provider:bud,get:info')
-    ).toMatchObject({
-      ok: true,
-      name: 'bud',
-    })
+    assert.partialDeepStrictEqual(
+      await seneca.post('sys:provider,provider:bud,get:info'),
+      {
+        ok: true,
+        name: 'bud',
+      }
+    )
 
     await seneca.close()
   })
@@ -80,18 +84,18 @@ describe('bud-provider', () => {
     const tokens = await requestTokens()
     console.dir(tokens,{depth:null})
 
-    expect(tokens.when).toBeDefined()
+    assert.notEqual(tokens.when, undefined)
 
     if (mock) {
       // A client credentials grant for the refresh token, then a refresh
       // token grant for the access token.
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(mock.calls.map(callDesc), [
         'POST /v1/oauth/token client_credentials 200',
         'POST /v1/oauth/token refresh_token 200',
       ])
-      expect(tokens.current.refreshToken).toEqual(mock.calls[0].res.data.refresh_token)
-      expect(tokens.current.accessToken).toEqual(mock.calls[1].res.data.access_token)
-      expect(seneca.export('BudProvider/stats')()).toMatchObject({
+      assert.equal(tokens.current.refreshToken, mock.calls[0].res.data.refresh_token)
+      assert.equal(tokens.current.accessToken, mock.calls[1].res.data.access_token)
+      assert.partialDeepStrictEqual(seneca.export('BudProvider/stats')(), {
         refresh: 1, access: 1,
       })
     }
@@ -100,7 +104,7 @@ describe('bud-provider', () => {
   })
 
 
-  test('requestTokens-access-fail', async () => {
+  test('requestTokens-access-fail', { timeout: 11111 }, async () => {
     // Only the mock can make Bud reject the refresh token grant.
     if (null == mock) return
 
@@ -114,39 +118,40 @@ describe('bud-provider', () => {
       // any other failed status, instead of resolving without tokens.
       mock.reject.refresh_token = status
       try {
-        await expect(requestTokens()).rejects
-          .toThrow('bud-provider: access-token: status:' + status)
+        await assert.rejects(requestTokens(), {
+          message: new RegExp('bud-provider: access-token: status:' + status),
+        })
       }
       finally {
         delete mock.reject.refresh_token
       }
 
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(mock.calls.map(callDesc), [
         'POST /v1/oauth/token client_credentials 200',
         'POST /v1/oauth/token refresh_token ' + status,
       ])
-      expect(getTokenState()).toEqual('start')
-      expect(getToken('refresh')).toBeNull()
-      expect(getToken('access')).toBeNull()
+      assert.equal(getTokenState(), 'start')
+      assert.equal(getToken('refresh'), null)
+      assert.equal(getToken('access'), null)
 
       // The next request still gets new tokens through the retry.
       mock.calls.length = 0
       const list = await seneca.entity("provider/bud/obp").list$()
-      expect(list.map((obp) => obp.id)).toEqual(['Amex', 'Monzo'])
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(list.map((obp) => obp.id), ['Amex', 'Monzo'])
+      assert.deepEqual(mock.calls.map(callDesc), [
         'GET /v1/open-banking/providers 401',
         'POST /v1/oauth/token client_credentials 200',
         'POST /v1/oauth/token refresh_token 200',
         'GET /v1/open-banking/providers 200',
       ])
-      expect(getTokenState()).toEqual('active')
+      assert.equal(getTokenState(), 'active')
 
       await seneca.close()
     }
-  }, 11111)
+  })
 
 
-  test('obp-list', async () => {
+  test('obp-list', { timeout: 11111 }, async () => {
     const seneca = await makeSeneca({debug:true, print:{request:true}})
 
     // seneca.entity("provider/bud/obp").list$()
@@ -156,21 +161,21 @@ describe('bud-provider', () => {
 
     await seneca.ready()
     
-    expect(list.length > 0).toBeTruthy()
+    assert.ok(list.length > 0)
 
     if (mock) {
-      expect(list.map((obp) => obp.id)).toEqual(['Amex', 'Monzo'])
-      expect(list[1]).toMatchObject({
+      assert.deepEqual(list.map((obp) => obp.id), ['Amex', 'Monzo'])
+      assert.partialDeepStrictEqual(list[1], {
         entity$: 'provider/bud/obp',
         provider: 'Monzo',
         display_name: 'Monzo',
-        regions: ['GBR'],
       })
+      assert.deepEqual(list[1].regions, ['GBR'])
 
       // The plugin has no token at first. Bud answers 401, and the retry
       // gets one: its loaded refresh token is empty, so a client
       // credentials grant follows.
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(mock.calls.map(callDesc), [
         'GET /v1/open-banking/providers 401',
         'POST /v1/oauth/token refresh_token 401',
         'GET /v1/open-banking/providers 401',
@@ -178,23 +183,23 @@ describe('bud-provider', () => {
         'POST /v1/oauth/token refresh_token 200',
         'GET /v1/open-banking/providers 200',
       ])
-      expect(seneca.export('BudProvider/stats')()).toMatchObject({
+      assert.partialDeepStrictEqual(seneca.export('BudProvider/stats')(), {
         refresh: 1, access: 2, loadrefresh: 1, loadaccess: 0,
         req: 1, res: 1, error: 0, notfound: 0,
       })
     }
 
     await seneca.close()
-  },11111)
+  })
 
 
 
-  test('token-refresh', async () => {
+  test('token-refresh', { timeout: 11111 }, async () => {
     const seneca = await makeSeneca({debug:true,print:{request:true}})
     const stats = seneca.export('BudProvider/stats')
 
     let list = await seneca.entity("provider/bud/obp").list$()
-    expect(list.length > 0).toBeTruthy()
+    assert.ok(list.length > 0)
     console.log('LIST LEN A', list.length)
     
     const budutil = seneca.export('BudProvider/util')
@@ -206,17 +211,17 @@ describe('bud-provider', () => {
     }
 
     list = await seneca.entity("provider/bud/obp").list$()
-    expect(list.length > 0).toBeTruthy()
+    assert.ok(list.length > 0)
     console.log('LIST LEN B', list.length)
 
     if (mock) {
       // A bad access token: a new one from the refresh token.
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(mock.calls.map(callDesc), [
         'GET /v1/open-banking/providers 401',
         'POST /v1/oauth/token refresh_token 200',
         'GET /v1/open-banking/providers 200',
       ])
-      expect(stats()).toMatchObject({ refresh: 1, access: 3 })
+      assert.partialDeepStrictEqual(stats(), { refresh: 1, access: 3 })
       mock.calls.length = 0
     }
 
@@ -224,13 +229,13 @@ describe('bud-provider', () => {
     setToken('access','bad')
 
     list = await seneca.entity("provider/bud/obp").list$()
-    expect(list.length > 0).toBeTruthy()
+    assert.ok(list.length > 0)
     console.log('LIST LEN C', list.length)
 
     if (mock) {
       // Both tokens bad: the refresh token grant fails, so a client
       // credentials grant gets a new refresh token.
-      expect(mock.calls.map(callDesc)).toEqual([
+      assert.deepEqual(mock.calls.map(callDesc), [
         'GET /v1/open-banking/providers 401',
         'POST /v1/oauth/token refresh_token 401',
         'GET /v1/open-banking/providers 401',
@@ -238,13 +243,13 @@ describe('bud-provider', () => {
         'POST /v1/oauth/token refresh_token 200',
         'GET /v1/open-banking/providers 200',
       ])
-      expect(stats()).toMatchObject({
+      assert.partialDeepStrictEqual(stats(), {
         refresh: 2, access: 5, req: 3, res: 3, error: 0,
       })
     }
 
     await seneca.close()
-  }, 11111)
+  })
 
 
   /*
