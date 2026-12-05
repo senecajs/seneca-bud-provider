@@ -41,3 +41,17 @@ is now merged.
 * README: Seneca 4 install line.
 * `repository.url` uses `git+https`, `publishConfig` sets public access, and
   the package includes `CHANGES.md`.
+* Tests run on the Node.js test runner (`node:test`) with
+  `node:assert/strict` instead of jest 29. The test file is JavaScript and
+  loads the plugin from `dist/`, as before, so `npm test` runs it directly;
+  build first. The 7 tests are the same. `toEqual` is `equal` or
+  `deepEqual`, `toMatchObject` is `partialDeepStrictEqual`, with a
+  `deepEqual` of the `regions` array that it compared, `.rejects.toThrow` is
+  `assert.rejects` with a message pattern, `toBeNull` is `equal` to `null`,
+  `toBeDefined` is `notEqual` to `undefined`, and the jest timeouts are
+  `timeout` options. `npm test` prints a coverage report of `src/` through
+  the source maps of `dist/`, with no threshold. `test-nocov` runs the tests
+  without it. jest, `@types/jest`, esbuild, esbuild-jest, `jest.config.js`
+  and the `test-watch` script are removed, and `tsconfig.json` no longer
+  names the jest types. The repository has an `.nvmrc` that selects Node.js
+  24.
