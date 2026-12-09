@@ -73,16 +73,17 @@ $ npm install seneca@^4 @seneca/entity @seneca/provider @seneca/env @seneca/bud-
 
 ## Options
 
-* `url` : string
+* `url` : string <i><small>"https://api-sandbox.thisisbud.com/"</small></i>
 * `fetch` : function
-* `debug` : boolean
-* `print` : object
-* `retry` : object
+* `debug` : boolean <i><small>false</small></i>
+* `print.request` : boolean <i><small>false</small></i>
+* `retry.config.retryDelay` : number <i><small>100</small></i>
 * `entity` : object
-* `wait` : object
-* `limit` : object
-* `store` : object
-* `init$` : boolean
+* `wait.refresh.max` : number <i><small>2222</small></i>
+* `wait.refresh.interval` : number <i><small>222</small></i>
+* `limit.retry` : number <i><small>111</small></i>
+* `store.saveToken` : function
+* `store.loadToken` : function
 
 
 <!--END:options-->
