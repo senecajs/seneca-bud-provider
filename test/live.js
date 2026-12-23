@@ -27,8 +27,9 @@ Seneca({ legacy: false })
 
     console.log(await seneca.post('sys:provider,provider:bud,get:info'))
 
-    const customerid = 'b75fb418-173b-4509-aafa-29a33bf8bd33'
-    const customersecret = 'c02893aa205e04ac32346eaaa143e385a26f6ca3d2e3e5bf11c7dcd95c8be7b6'
+    // A Bud sandbox customer. Set both in the environment, never in this file.
+    const customerid = process.env.BUD_CUSTOMERID
+    const customersecret = process.env.BUD_CUSTOMERSECRET
 
     const aclist = await seneca.entity('provider/bud/account').list$({
       customerid,
